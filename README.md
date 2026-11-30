@@ -32,6 +32,8 @@ In any project folder (a single repo, a monorepo, or a folder holding several re
 `factoree/onboard` branch once you approve, and proves the result: `verify` runs, and the commit hook
 rejects a forbidden commit. It never pushes or opens a pull request without your yes.
 
+To call the skill by name: `/factoree:onboard` in Claude Code, `$factoree:onboard` in Codex.
+
 ## Develop
 
 ```sh
