@@ -1,0 +1,19 @@
+# Written by Factoree onboarding. `choices` and `risk_areas` belong to the project; edit them freely.
+# The rest is managed by Factoree and refreshed when you run onboarding again.
+factoree: 0.1.0
+layout: single            # single | monorepo | multirepo
+projects:                 # one entry per project that has its own commands
+  - path: .
+    stack: "<free text, e.g. node, ts, go, python, rust, godot, make>"
+repos: []                 # multirepo only: [{path: <folder>, remote: <git url or null>}]
+hooks: hooksPath          # hooksPath | husky | lefthook | pre-commit | simple-git-hooks | inactive
+choices:
+  attribution: forbid     # forbid | off
+risk_areas:               # read by Factoree's workflow skill; summarized in AGENTS.md; [] if none
+  - topic: <payments>
+    paths: ["<glob>"]
+    why: <what goes wrong if this is changed carelessly>
+baseline_failures:        # checks already red on the default branch; kept out of verify; [] if none
+  - check: <name and command>
+    reopen: green on the default branch
+managed_files: []         # paths Factoree may replace on update

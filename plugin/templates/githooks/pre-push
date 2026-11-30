@@ -1,0 +1,14 @@
+#!/bin/sh
+# factoree: managed file, replaced on update.
+# Runs the fast verify tier before every push. Slow checks belong in CI.
+# Escape hatch: FACTOREE_SKIP_VERIFY=1 git push
+cd "$(git rev-parse --show-toplevel)" || exit 1
+if [ "$FACTOREE_SKIP_VERIFY" = 1 ]; then
+  echo "factoree: FACTOREE_SKIP_VERIFY=1, skipping scripts/verify --fast" >&2
+  exit 0
+fi
+if [ ! -x scripts/verify ]; then
+  echo "factoree: scripts/verify not found, skipping" >&2
+  exit 0
+fi
+exec scripts/verify --fast

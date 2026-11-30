@@ -1,0 +1,10 @@
+{
+  "name": "factoree",
+  "version": "0.1.0",
+  "description": "Onboard any project (single repo, monorepo or multirepo) to a verified, structure-first way of working with coding agents: context files, one verify command, git hooks and a CI check.",
+  "author": { "name": "Juano Morello" },
+  "homepage": "https://github.com/juano-morello/factoree",
+  "repository": "https://github.com/juano-morello/factoree",
+  "license": "MIT",
+  "keywords": ["agents", "onboarding", "verification", "hooks", "AGENTS.md"]
+}

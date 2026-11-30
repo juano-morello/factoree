@@ -1,0 +1,13 @@
+repos:
+  ".":
+    files_exist: [AGENTS.md, CLAUDE.md, docs/decisions.md, docs/known-issues.md, .factoree.yaml,
+                  scripts/verify, .githooks/pre-push, .githooks/commit-msg, .githooks/attribution.sh,
+                  .github/workflows/factoree.yml]
+    agents_md_contains: ["packages/api", "packages/web", "scripts/verify --fast"]
+    verify_contains: ["lint", "test"]
+    hooks: husky
+    no_git_hooks_written: true
+    attribution_commit_rejected: true
+    factoree_yaml:
+      equals: {layout: monorepo, hooks: husky, choices.attribution: forbid}
+      contains: ["packages/api", "packages/web"]

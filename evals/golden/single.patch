@@ -1,0 +1,298 @@
+diff --git a/.factoree.yaml b/.factoree.yaml
+new file mode 100644
+index 0000000..c792236
+--- /dev/null
++++ b/.factoree.yaml
+@@ -0,0 +1,17 @@
++factoree: 0.1.0
++layout: single
++projects:
++  - path: .
++    stack: node
++repos: []
++hooks: hooksPath
++choices:
++  attribution: forbid
++risk_areas:
++  - topic: payments
++    paths: ["payments/**"]
++    why: charges real cards
++baseline_failures:
++  - check: test:legacy (npm run test:legacy)
++    reopen: green on the default branch
++managed_files: [.githooks/pre-push, .githooks/commit-msg, .githooks/attribution.sh, .github/workflows/factoree.yml]
+diff --git a/.githooks/attribution.sh b/.githooks/attribution.sh
+new file mode 100755
+index 0000000..3e1462f
+--- /dev/null
++++ b/.githooks/attribution.sh
+@@ -0,0 +1,58 @@
++#!/bin/sh
++# factoree: managed file, replaced on update.
++# Rejects AI attribution in commit messages and pull request bodies.
++#
++#   attribution.sh FILE...        check commit message files
++#   attribution.sh --range A..B   check every commit message in the range
++#   attribution.sh --stdin        check standard input (a pull request body)
++#
++# Exit: 0 clean, 1 violations (listed on stderr), 2 usage error.
++# A violation is a Co-authored-by trailer naming an AI tool or vendor address,
++# or a line starting "Generated with ..." (after any emoji or symbols). Human co-authors pass.
++
++AI_NAMES='claude|anthropic|codex|openai|chatgpt|gpt-|copilot|gemini|grok|cursor'
++AI_ADDRS='noreply@anthropic\.com|@openai\.com'
++
++# check SOURCE < text; prints violations, returns 1 if any.
++check() {
++  awk -v src="$1" -v names="$AI_NAMES" -v addrs="$AI_ADDRS" '
++    {
++      l = tolower($0)
++      bad = 0
++      if (l ~ /^[ \t]*co-authored-by:/) {
++        v = l; sub(/^[ \t]*co-authored-by:/, "", v)
++        if (v ~ names || v ~ addrs) bad = 1
++      }
++      if (l ~ /^[^a-z0-9]*generated with /) bad = 1
++      if (bad) { printf "%s:%d: %s\n", src, NR, $0 > "/dev/stderr"; found = 1 }
++    }
++    END { exit found ? 1 : 0 }
++  '
++}
++
++summary() {
++  echo "factoree: AI attribution is forbidden in this project (see AGENTS.md)." >&2
++}
++
++[ $# -gt 0 ] || { echo "usage: attribution.sh FILE... | --range A..B | --stdin" >&2; exit 2; }
++
++status=0
++case $1 in
++  --stdin)
++    check stdin || status=1
++    ;;
++  --range)
++    [ -n "$2" ] || { echo "usage: attribution.sh --range A..B" >&2; exit 2; }
++    for c in $(git rev-list "$2") ; do
++      git log -1 --format=%B "$c" | check "$(git rev-parse --short "$c")" || status=1
++    done
++    ;;
++  *)
++    for f in "$@"; do
++      check "$f" < "$f" || status=1
++    done
++    ;;
++esac
++
++[ $status -eq 0 ] || summary
++exit $status
+diff --git a/.githooks/commit-msg b/.githooks/commit-msg
+new file mode 100755
+index 0000000..439defa
+--- /dev/null
++++ b/.githooks/commit-msg
+@@ -0,0 +1,4 @@
++#!/bin/sh
++# factoree: managed file, replaced on update.
++# Rejects AI attribution in the commit message (this project chose "forbid").
++exec sh "$(dirname "$0")/attribution.sh" "$1"
+diff --git a/.githooks/pre-push b/.githooks/pre-push
+new file mode 100755
+index 0000000..e7e3413
+--- /dev/null
++++ b/.githooks/pre-push
+@@ -0,0 +1,14 @@
++#!/bin/sh
++# factoree: managed file, replaced on update.
++# Runs the fast verify tier before every push. Slow checks belong in CI.
++# Escape hatch: FACTOREE_SKIP_VERIFY=1 git push
++cd "$(git rev-parse --show-toplevel)" || exit 1
++if [ "$FACTOREE_SKIP_VERIFY" = 1 ]; then
++  echo "factoree: FACTOREE_SKIP_VERIFY=1, skipping scripts/verify --fast" >&2
++  exit 0
++fi
++if [ ! -x scripts/verify ]; then
++  echo "factoree: scripts/verify not found, skipping" >&2
++  exit 0
++fi
++exec scripts/verify --fast
+diff --git a/.github/workflows/factoree.yml b/.github/workflows/factoree.yml
+new file mode 100644
+index 0000000..e7a8060
+--- /dev/null
++++ b/.github/workflows/factoree.yml
+@@ -0,0 +1,27 @@
++# factoree: managed file, replaced on update.
++# Backstop for clones without the commit-msg hook: rejects AI attribution in the
++# pull request's commits and body. Values reach the scripts through env, never
++# interpolated into run:, so a hostile PR body cannot execute.
++name: factoree
++on:
++  pull_request:
++    # edited: a body that gains attribution after the PR opens is checked again.
++    types: [opened, synchronize, reopened, edited]
++permissions:
++  contents: read
++jobs:
++  attribution:
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v4
++        with:
++          fetch-depth: 0
++      - name: Commits
++        env:
++          BASE_SHA: ${{ github.event.pull_request.base.sha }}
++          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
++        run: sh .githooks/attribution.sh --range "$BASE_SHA..$HEAD_SHA"
++      - name: Pull request body
++        env:
++          PR_BODY: ${{ github.event.pull_request.body }}
++        run: printf '%s' "$PR_BODY" | sh .githooks/attribution.sh --stdin
+diff --git a/AGENTS.md b/AGENTS.md
+new file mode 100644
+index 0000000..41e3016
+--- /dev/null
++++ b/AGENTS.md
+@@ -0,0 +1,49 @@
++# Shop
++
++## What this is
++
++A small storefront with a checkout. Payment handling in `payments/` talks to the card processor.
++
++## Layout
++
++- `src/` — the storefront.
++- `payments/` — charging cards through the processor.
++
++## Commands
++
++- `scripts/verify --fast` — lint and typecheck, run before every push (1 s).
++- `scripts/verify` — everything CI runs that can run locally (2 s). Run it before saying work is done.
++- `scripts/verify --list` — what each tier runs.
++
++## Setup for every clone
++
++- `git config core.hooksPath .githooks` — turns on the commit and push hooks.
++
++## Conventions
++
++- Use npm, not yarn.
++- Keep components small.
++- Never log card numbers.
++- Run the linter before committing.
++
++## Risk areas
++
++Changes here need a short written spec and the owner's approval before implementation. The list lives in
++`.factoree.yaml` (`risk_areas`); this is its summary.
++
++- **payments** (`payments/**`) — charges real cards.
++
++## Enforced by structure
++
++| Rule | Enforced by |
++|---|---|
++| `scripts/verify --fast` passes before a push | `.githooks/pre-push` (bypass once: `FACTOREE_SKIP_VERIFY=1 git push`) |
++| No AI attribution in commits or PRs | `.githooks/commit-msg`, and the `factoree` CI job |
++| Lint and build pass | `.github/workflows/ci.yml` |
++
++Anything not in this table is advice, not a guarantee.
++
++## More
++
++- `docs/decisions.md` — settled choices and why. Check before reopening one.
++- `docs/known-issues.md` — gotchas, each with what would reopen it.
+diff --git a/CLAUDE.md b/CLAUDE.md
+index c5d304e..43c994c 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -1,10 +1 @@
+-# Shop
+-
+-A small storefront.
+-
+-## Rules
+-
+-- Use npm, not yarn.
+-- Keep components small.
+-- Never log card numbers.
+-- Run the linter before committing.
++@AGENTS.md
+diff --git a/docs/decisions.md b/docs/decisions.md
+new file mode 100644
+index 0000000..69bd1dd
+--- /dev/null
++++ b/docs/decisions.md
+@@ -0,0 +1,3 @@
++# Decisions
++
++Settled choices, newest last. Each: the date, the decision, and why.
+diff --git a/docs/known-issues.md b/docs/known-issues.md
+new file mode 100644
+index 0000000..49ed423
+--- /dev/null
++++ b/docs/known-issues.md
+@@ -0,0 +1,3 @@
++# Known issues
++
++- 2026-11-30: `npm run test:legacy` fails on main. Why: an old suite, broken for a while (README). Reopen: green on the default branch.
+diff --git a/scripts/verify b/scripts/verify
+new file mode 100755
+index 0000000..f433fc9
+--- /dev/null
++++ b/scripts/verify
+@@ -0,0 +1,53 @@
++#!/bin/sh
++# The one command that says whether this project is healthy.
++#
++#   scripts/verify --fast   cheap checks; run by the pre-push hook
++#   scripts/verify          every check CI runs that can run locally
++#   scripts/verify --list   list the checks without running them
++#
++# Agents run it before claiming work is done. Edit the checks section below;
++# the rest is Factoree's engine. One line per check:
++#   check fast|full "<name>" <command...>     (use sh -c '...' for pipelines)
++#   ci_only "<name>" "<why it can't run locally>"
++
++MODE=full
++case ${1:-} in
++  --fast) MODE=fast ;;
++  --list) MODE=list ;;
++  "") ;;
++  *) echo "usage: scripts/verify [--fast|--list]" >&2; exit 2 ;;
++esac
++
++cd "$(git rev-parse --show-toplevel)" || exit 1
++FAILED=0
++
++check() {
++  tier=$1 name=$2
++  shift 2
++  case $MODE in
++    list) printf '%s\t%s\n' "$tier" "$name"; return 0 ;;
++    fast) [ "$tier" = fast ] || return 0 ;;
++  esac
++  start=$(date +%s)
++  if "$@"; then result=ok; else result=FAIL; FAILED=1; fi
++  printf '%-4s %s (%ss)\n' "$result" "$name" $(($(date +%s) - start))
++}
++
++ci_only() {
++  case $MODE in
++    list) printf 'ci-only\t%s\t%s\n' "$1" "$2" ;;
++    full) printf 'skip %s (CI-only: %s)\n' "$1" "$2" ;;
++  esac
++}
++
++checks() {
++  :
++# --- factoree:checks begin ---
++check fast "lint" npm run lint
++check fast "typecheck" npm run typecheck
++check full "build" npm run build
++# --- factoree:checks end ---
++}
++
++checks
++exit $FAILED

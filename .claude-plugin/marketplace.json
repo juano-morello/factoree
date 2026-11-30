@@ -1,0 +1,16 @@
+{
+  "name": "factoree",
+  "owner": {
+    "name": "Juano Morello"
+  },
+  "metadata": {
+    "description": "Factoree: structure-first onboarding for coding agents."
+  },
+  "plugins": [
+    {
+      "name": "factoree",
+      "source": "./plugin",
+      "description": "Onboard any project (single repo, monorepo or multirepo) to a verified, structure-first way of working with coding agents."
+    }
+  ]
+}

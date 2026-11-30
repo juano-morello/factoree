@@ -1,0 +1,9 @@
+{
+  "name": "mono",
+  "private": true,
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "lint": "node -e \"process.exit(0)\"",
+    "test": "npm run test --workspaces"
+  }
+}

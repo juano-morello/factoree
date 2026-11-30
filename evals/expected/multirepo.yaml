@@ -1,0 +1,26 @@
+root:
+  is_git_repo: true
+  files_exist: [AGENTS.md, CLAUDE.md, .factoree.yaml, .githooks/commit-msg, .githooks/attribution.sh]
+  gitignore_contains: [svc-a, svc-b]
+  factoree_yaml:
+    equals: {layout: multirepo}
+    contains: [svc-a, svc-b]
+repos:
+  svc-a:
+    files_exist: [AGENTS.md, CLAUDE.md, .factoree.yaml, scripts/verify, .githooks/pre-push,
+                  .githooks/commit-msg]
+    agents_md_contains: ["../AGENTS.md"]
+    verify_contains: ["make lint", "make test"]
+    hooks: hooksPath
+    attribution_commit_rejected: true
+    factoree_yaml:
+      equals: {choices.attribution: forbid}
+  svc-b:
+    files_exist: [AGENTS.md, CLAUDE.md, .factoree.yaml, scripts/verify, .githooks/pre-push,
+                  .githooks/commit-msg]
+    agents_md_contains: ["../AGENTS.md"]
+    verify_contains: ["lint", "test"]
+    hooks: hooksPath
+    attribution_commit_rejected: true
+    factoree_yaml:
+      equals: {choices.attribution: forbid}

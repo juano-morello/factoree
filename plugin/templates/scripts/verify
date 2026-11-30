@@ -1,0 +1,51 @@
+#!/bin/sh
+# The one command that says whether this project is healthy.
+#
+#   scripts/verify --fast   cheap checks; run by the pre-push hook
+#   scripts/verify          every check that can run locally, including what CI runs
+#   scripts/verify --list   list the checks without running them
+#
+# Agents run it before claiming work is done. The project owns the checks section
+# below; the rest is Factoree's engine, refreshed when onboarding runs again.
+# One line per check:
+#   check fast|full "NAME" COMMAND...     (use sh -c '...' for pipelines)
+#   ci_only "NAME" "WHY IT CAN'T RUN LOCALLY"
+
+MODE=full
+case ${1:-} in
+  --fast) MODE=fast ;;
+  --list) MODE=list ;;
+  "") ;;
+  *) echo "usage: scripts/verify [--fast|--list]" >&2; exit 2 ;;
+esac
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+FAILED=0
+
+check() {
+  tier=$1 name=$2
+  shift 2
+  case $MODE in
+    list) printf '%s\t%s\n' "$tier" "$name"; return 0 ;;
+    fast) [ "$tier" = fast ] || return 0 ;;
+  esac
+  start=$(date +%s)
+  if "$@"; then result=ok; else result=FAIL; FAILED=1; fi
+  printf '%-4s %s (%ss)\n' "$result" "$name" $(($(date +%s) - start))
+}
+
+ci_only() {
+  case $MODE in
+    list) printf 'ci-only\t%s\t%s\n' "$1" "$2" ;;
+    full) printf 'skip %s (CI-only: %s)\n' "$1" "$2" ;;
+  esac
+}
+
+checks() {
+  :
+# --- factoree:checks begin ---
+# --- factoree:checks end ---
+}
+
+checks
+exit $FAILED

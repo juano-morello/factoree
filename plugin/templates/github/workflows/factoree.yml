@@ -1,0 +1,27 @@
+# factoree: managed file, replaced on update.
+# Backstop for clones without the commit-msg hook: rejects AI attribution in the
+# pull request's commits and body. Values reach the scripts through env, never
+# interpolated into run:, so a hostile PR body cannot execute.
+name: factoree
+on:
+  pull_request:
+    # edited: a body that gains attribution after the PR opens is checked again.
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+jobs:
+  attribution:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Commits
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: sh .githooks/attribution.sh --range "$BASE_SHA..$HEAD_SHA"
+      - name: Pull request body
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: printf '%s' "$PR_BODY" | sh .githooks/attribution.sh --stdin

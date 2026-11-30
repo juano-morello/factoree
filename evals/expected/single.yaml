@@ -1,0 +1,13 @@
+repos:
+  ".":
+    files_exist: [AGENTS.md, CLAUDE.md, docs/decisions.md, docs/known-issues.md, .factoree.yaml,
+                  scripts/verify, .githooks/pre-push, .githooks/commit-msg, .githooks/attribution.sh,
+                  .github/workflows/factoree.yml]
+    agents_md_contains: ["Use npm, not yarn", "scripts/verify --fast"]
+    verify_contains: ["lint", "build"]
+    verify_excludes: ["test:legacy"]
+    hooks: hooksPath
+    attribution_commit_rejected: true
+    factoree_yaml:
+      equals: {layout: single, hooks: hooksPath, choices.attribution: forbid}
+      contains: ["test:legacy", "payments"]

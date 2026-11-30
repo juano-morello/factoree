@@ -1,0 +1,4 @@
+#!/bin/sh
+# factoree: managed file, replaced on update.
+# Rejects AI attribution in the commit message (this project chose "forbid").
+exec sh "$(dirname "$0")/attribution.sh" "$1"

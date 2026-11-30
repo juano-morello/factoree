@@ -1,0 +1,11 @@
+repos:
+  ".":
+    files_exist: [AGENTS.md, CLAUDE.md, .factoree.yaml, scripts/verify, .githooks/pre-push,
+                  .githooks/commit-msg, .githooks/attribution.sh]
+    agents_md_contains: ["scripts/verify --fast"]
+    verify_contains: ["lint", "test"]
+    hooks: existing
+    no_git_hooks_written: false
+    attribution_commit_rejected: true
+    factoree_yaml:
+      equals: {layout: single, choices.attribution: forbid}
